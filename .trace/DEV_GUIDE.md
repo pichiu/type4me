@@ -2,7 +2,6 @@
 
 > 最後更新：2026-04-10 | 適用版本：v1.8.1+
 
----
 
 ## 目錄
 
@@ -14,7 +13,6 @@
 6. [Contribution Workflow](#6-contribution-workflow)
 7. [新增 ASR Provider 快速步驟](#7-新增-asr-provider-快速步驟)
 8. [設定向導流程圖](#8-設定向導流程圖)
-
 ---
 
 ## 1. Prerequisites 與環境建置
@@ -270,20 +268,9 @@ bash scripts/deploy.sh
 
 **原因**：`codesign` 重新簽名後 CDHash 改變，Keychain partition list 不包含新的 CDHash。
 
-**解法**：`deploy.sh` 已自動處理此問題（呼叫 `security set-generic-password-partition-list`）。若手動部署，執行：
+**解法**：`deploy.sh` 已自動處理（呼叫 `security set-generic-password-partition-list`）。`KeychainService.migrateIfNeeded()` 在每次啟動時負責將舊版 `credentials.json` 中安全欄位自動遷移到 Keychain。
 
-```bash
-NEW_CDHASH=$(codesign -dvvv /Applications/Type4Me.app 2>&1 | grep "^CDHash=" | cut -d= -f2)
-security set-generic-password-partition-list \
-    -s "com.type4me.grouped" -a "tf_asr_volcano" \
-    -S "apple-tool:,apple:,cdhash:$NEW_CDHASH" \
-    -k "YOUR_KEYCHAIN_PASSWORD" \
-    ~/Library/Keychains/login.keychain-db
-```
-
-**Keychain 遷移**：v1.7.0 起首次啟動會自動執行 `KeychainService.migrateIfNeeded()`，將 `credentials.json` 中的安全欄位遷移到 Keychain。若遷移卡住，可手動刪除 `credentials.json` 讓 app 重新初始化。
-
-> ⚠️ **注意**：絕對不要透過環境變數傳遞 API Key，GUI app 讀取不到 `~/.zshrc` 的 `export`。
+> ⚠️ 絕對不要透過環境變數傳遞 API Key，GUI app 讀取不到 `~/.zshrc` 的 `export`。
 
 ### 本地 ASR 模型下載失敗
 
@@ -305,14 +292,9 @@ tail -50 ~/Library/Application\ Support/Type4Me/debug.log
 
 ### Build 時 Sherpa 相關編譯錯誤
 
-**症狀**：`error: cannot find type 'OnnxModel'` 等。
-
-**原因**：`sherpa-onnx.xcframework` 不存在但程式碼仍嘗試使用。
-
-**解法**：確認 `Frameworks/sherpa-onnx.xcframework/Info.plist` 存在，或直接移除 Frameworks 目錄使用 cloud-only build：
+**症狀**：`error: cannot find type 'OnnxModel'` 等。直接移除 Frameworks 目錄即可使用 cloud-only build：
 ```bash
-rm -rf Frameworks/
-swift build
+rm -rf Frameworks/ && swift build
 ```
 
 ---
